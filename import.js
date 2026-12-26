@@ -29,14 +29,14 @@
   };
   const norm = (s) => String(s ?? "").toLowerCase().replace(/\(.*?\)|（.*?）/g, "").replace(/[\s_\-.]/g, "").replace(/(usdt|usd|cny|eur|元)$/, "");
   const ALIAS = {
-    date: ["closetime", "closingtime", "exittime", "平仓时间", "date/time", "datetime", "date&time", "date", "tradedate", "time", "成交日期", "交割日期", "发生日期", "日期", "成交时间"],
-    pnl: ["netp&l", "netpnl", "netprofit", "netp/l", "净盈亏", "realizedp/l", "realizedp&l", "realizedpnl", "realizedprofit", "fifopnlrealized", "closedp&l", "closedpnl", "profit", "p&l", "pnl", "平仓盈亏", "盈亏"],
+    date: ["closetime", "closingtime", "exittime", "平仓时间", "时间", "date/time", "datetime", "date&time", "dateandtime", "date", "tradedate", "time", "成交日期", "交割日期", "发生日期", "日期", "成交时间"],
+    pnl: ["netp&l", "netpnl", "netprofit", "netp/l", "净盈亏", "realizedp/l", "realizedp&l", "realizedpnl", "realizedprofit", "fifopnlrealized", "closedp&l", "closedpnl", "profit", "p&l", "pnl", "平仓盈亏", "盈亏", "盈利"],
     fee: ["手续费", "fee", "fees", "commission", "comm/fee", "佣金"],
-    side: ["side", "action", "buy/sell", "direction", "买卖标志", "买卖方向", "操作", "业务名称", "type"],
+    side: ["side", "action", "buy/sell", "direction", "买卖标志", "买卖方向", "操作", "业务名称", "委托类别", "type"],
     qty: ["quantity", "qty", "filled", "executed", "成交数量", "数量"],
     price: ["averagefilledprice", "avgprice", "price", "成交价格", "成交均价", "价格"],
     amount: ["发生金额", "清算金额", "amount", "total", "成交金额", "proceeds"],
-    sym: ["symbol", "item", "instrument", "pair", "market", "证券代码", "品种", "代码", "证券名称"],
+    sym: ["symbol", "item", "instrument", "pair", "market", "证券代码", "交易品种", "品种", "代码", "证券名称"],
     note: ["comment", "note", "notes", "备注", "摘要"],
   };
   const guess = (head, key) => {
@@ -90,7 +90,12 @@
     }
     await loadXLSX();
     const wb = binary ? XLSX.read(bytes, { type: "array", cellDates: true }) : XLSX.read(text, { type: "string", raw: true });
-    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" });
+    // 逐个工作表找成交明细；去掉 A 股软件常见的 ="000001" 包装
+    const sheets = wb.SheetNames.map((n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" })
+      .map((r) => r.map((c) => (typeof c === "string" ? c.replace(/^="(.*)"$/, "$1") : c))));
+    return sheets.find((rows) => {
+      try { const f = findTable(rows).head; return guess(f, "date") >= 0 && (guess(f, "pnl") >= 0 || guess(f, "side") >= 0); } catch { return false; }
+    }) || sheets[0];
   }
   function findTable(rows) {
     // 盈透活动报表：只取 Trades 段
@@ -116,8 +121,8 @@
     const need = m.mode === "pnl" ? ["date", "pnl"] : ["date", "side", "qty"];
     if (need.some((k) => m[k] < 0) || (m.mode === "pair" && m.amount < 0 && m.price < 0)) return { error: "pick" };
     const cell = (r, k) => (m[k] >= 0 ? r[m[k]] : "");
-    const h = head.map(norm), mt = h.includes("swap"), typeCol = h.indexOf("type");
-    const extra = ["commission", "swap", "taxes"].map((n) => h.indexOf(n)).filter((i) => i >= 0);
+    const h = head.map(norm), mt = h.includes("swap") || h.includes("库存费"), typeCol = h.indexOf("type");
+    const extra = ["commission", "swap", "taxes", "手续费", "库存费", "税费"].map((n) => h.indexOf(n)).filter((i) => i >= 0);
     const hasExit = typeCol >= 0 && body.some((r) => /^exit|^出场/i.test(r[typeCol]));
     const rows = [];
     let skipped = 0;
