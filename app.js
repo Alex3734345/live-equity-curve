@@ -2096,6 +2096,20 @@
     renderRealMode();
   }
 
+  // 供 import.js 读写实盘记录
+  window.RealLog = {
+    get: () => ({ lang: state.lang, capital: state.real.initialCapital, trades: state.real.trades }),
+    set(capital, trades) {
+      state.real = { initialCapital: capital, trades };
+      state.realErrorKey = null;
+      dom.realErrorMsg.textContent = "";
+      dom.realInitialCapital.value = capital;
+      saveRealState();
+      renderRealMode();
+      return !state.realErrorKey;
+    },
+  };
+
   function init() {
     dom.realInitialCapital.value = state.real.initialCapital;
     setAffixByType(dom.simWinSuffix, dom.simWinType.value);

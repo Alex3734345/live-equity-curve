@@ -1122,3 +1122,15 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 .ledger-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+.imp-hint { font-size: 12px; color: var(--text-muted); margin: 4px 0 8px; text-align: right; }
+.imp-hint a { color: inherit; }
+.imp-dialog { width: min(420px, 92vw); max-height: 86vh; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 16px; padding: 20px; background: var(--bg-surface); color: var(--text-primary); }
+.imp-dialog::backdrop { background: rgba(15, 23, 42, 0.35); }
+.imp-dialog label { display: grid; gap: 4px; margin: 10px 0; font-size: 13px; color: var(--text-secondary); }
+.imp-dialog label[hidden] { display: none; }
+.imp-dialog select, .imp-dialog input { font: inherit; padding: 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); color: var(--text-primary); }
+.imp-dialog summary { cursor: pointer; font-size: 13px; }
+.imp-actions { display: flex; justify-content: flex-end; gap: 16px; margin-top: 16px; }
+.imp-ok { font: inherit; border: 0; border-radius: 8px; padding: 8px 18px; background: var(--accent-dark); color: #fff; cursor: pointer; }
+.imp-ok:disabled { opacity: 0.4; cursor: default; }

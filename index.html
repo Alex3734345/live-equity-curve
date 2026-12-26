@@ -49,6 +49,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="import.js" defer></script>
 </head>
 <body>
   <div class="page-shell">
@@ -465,11 +466,15 @@
                 </div>
                 <div class="ledger-actions">
                   <button id="real-export-btn" class="text-btn" type="button">Export</button>
-                  <button id="real-import-btn" class="text-btn" type="button">Import</button>
+                  <button id="real-file-btn" class="text-btn" type="button">Import file</button>
+                  <input id="real-file" type="file" accept=".csv,.txt,.htm,.html,.xlsx,.xls,.json" hidden>
+                  <button id="real-import-btn" type="button" hidden style="display:none"></button>
                   <input id="real-import-file" type="file" accept=".json,application/json" hidden>
-                  <button id="real-clear-btn" class="danger-text-btn" type="button" disabled>Clear All</button>
+                  <button id="real-clear-btn" type="button" hidden style="display:none"></button>
+                  <button id="real-reset-btn" class="danger-text-btn" type="button">Reset</button>
                 </div>
               </div>
+              <p class="imp-hint"><a id="real-template" href="#">Template</a> · <span id="real-priv">Processed locally, never uploaded</span></p>
 
               <div id="real-empty-state" class="empty-state">
                 <p id="real-empty-text">No trades recorded yet. Enter a profit or loss on the left and click "Add Trade" to update your equity curve.</p>
