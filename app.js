@@ -915,6 +915,27 @@
   // 本地存储（真实记录模式）
   // =========================================================================
 
+  // 记录时间；旧数据从备注开头的日期补出
+  function tradeTime(item) {
+    if (typeof item.time === "string" && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(item.time)) return item.time;
+    const m = String(item.note || "").match(/^\d{4}-\d\d-\d\d/);
+    return m ? `${m[0]} 00:00:00` : "";
+  }
+
+  // 按时间稳定排序；没有时间的旧记录跟在它前一条后面
+  function sortByTime(trades) {
+    let last = "";
+    return trades
+      .map((x) => ({ x, key: (last = tradeTime(x) || last) }))
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((e) => e.x);
+  }
+
+  function nowForInput() {
+    const d = new Date();
+    return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+
   function loadRealState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_REAL);
@@ -939,7 +960,7 @@
                 typeof item.value === "number" &&
                 Number.isFinite(item.value) &&
                 Math.abs(item.value) <= MAX_INPUT_VALUE &&
-                ["fixed", "pct_current", "pct_initial"].includes(item.type)
+                ["fixed", "pct_current", "pct_initial", "cash"].includes(item.type)
             )
             .map((item, idx) => ({
               id:
@@ -949,15 +970,17 @@
               type: item.type,
               value: item.value,
               note: typeof item.note === "string" ? item.note.slice(0, 40) : "",
+              time: tradeTime(item),
             }))
         : [];
-      return { initialCapital, trades };
+      return { initialCapital, trades: sortByTime(trades) };
     } catch {
       return { initialCapital: 10000, trades: [] };
     }
   }
 
   function saveRealState() {
+    state.real.trades = sortByTime(state.real.trades);
     try {
       localStorage.setItem(STORAGE_KEY_REAL, JSON.stringify(state.real));
     } catch {
@@ -1408,6 +1431,13 @@
     let losses = 0;
     let liquidated = false;
     let liquidatedAt = null;
+    let nav = 1; // 剔除出入金后的净值
+    let navPeak = 1;
+    let cumPnl = 0;
+    let pnlPeak = 0;
+    let tradeCount = 0;
+    let hasCash = false;
+    const ledger = state.real.trades.some((x) => x.type === "cash");
 
     const points = [
       {
@@ -1423,7 +1453,8 @@
       const tradeNo = idx + 1;
       const baseEquity = equity;
       let rawDelta = 0;
-      if (item.type === "fixed") {
+      const isCash = item.type === "cash";
+      if (item.type === "fixed" || isCash) {
         rawDelta = item.value;
       } else if (item.type === "pct_initial") {
         rawDelta = initialCapital * (item.value / 100);
@@ -1433,12 +1464,26 @@
 
       let actualPnl = rawDelta;
       let hitZero = false;
-      if (liquidated) rawDelta = 0; // 归零后的记录不再影响资金
+      if (!ledger && !isCash && equity <= 0 && liquidated) rawDelta = 0; // 归零后的记录不再影响资金
       const nextEquity = equity + rawDelta;
 
-      if (!Number.isFinite(nextEquity) || nextEquity >= MAX_EQUITY_CAP) {
+      if (isCash) {
+        hasCash = true;
+        // 出金不能超过余额
+        const floor = Math.min(0, baseEquity);
+        equity = Math.min(MAX_EQUITY_CAP, Math.max(rawDelta < 0 ? floor : nextEquity, Math.round(nextEquity * 100) / 100));
+        actualPnl = equity - baseEquity;
+        if (equity > 0) liquidated = false;
+      } else if (!Number.isFinite(nextEquity) || nextEquity >= MAX_EQUITY_CAP) {
         actualPnl = MAX_EQUITY_CAP - equity;
         equity = MAX_EQUITY_CAP;
+      } else if (ledger) {
+        equity = Math.round(nextEquity * 100) / 100;
+        hitZero = baseEquity > 0 && equity <= 0;
+        if (equity <= 0 && !liquidated) {
+          liquidated = true;
+          liquidatedAt = tradeNo;
+        } else if (equity > 0) liquidated = false;
       } else if (isEquityDepleted(nextEquity, initialCapital)) {
         actualPnl = -equity;
         equity = 0;
@@ -1451,15 +1496,20 @@
         equity = nextEquity;
       }
 
-      if (actualPnl > 0) wins += 1;
-      else if (actualPnl < 0) losses += 1;
-
-      if (equity > peak) peak = equity;
-      const ddAmt = Math.max(0, peak - equity);
-      const ddPct = peak > 0 && Number.isFinite(ddAmt) ? Math.min(100, (ddAmt / peak) * 100) : 0;
-      if (ddPct > maxDrawdownPct) {
+      if (!isCash) {
+        if (liquidated && baseEquity <= 0) actualPnl = 0;
+        tradeCount += 1;
+        if (actualPnl > 0) wins += 1;
+        else if (actualPnl < 0) losses += 1;
+        cumPnl += actualPnl;
+        if (baseEquity > 0) nav *= Math.max(0, 1 + actualPnl / baseEquity);
+      }
+      if (nav > navPeak) navPeak = nav;
+      if (cumPnl > pnlPeak) pnlPeak = cumPnl;
+      const ddPct = Math.min(100, Math.max(0, (1 - nav / navPeak) * 100));
+      if (ddPct > maxDrawdownPct + 1e-9) {
         maxDrawdownPct = ddPct;
-        maxDrawdownAmt = ddAmt;
+        maxDrawdownAmt = pnlPeak - cumPnl;
       }
 
       points.push({
@@ -1469,6 +1519,7 @@
         drawdownPct: ddPct,
         note: item.note || "",
         hitZero,
+        isCash,
       });
 
       return {
@@ -1477,15 +1528,16 @@
         type: item.type,
         value: item.value,
         note: item.note || "",
+        time: item.time || "",
         actualPnl,
         equityAfter: equity,
         hitZero,
       };
     });
 
-    const totalPnl = equity - initialCapital;
-    const totalReturnPct = initialCapital > 0 ? (totalPnl / initialCapital) * 100 : 0;
-    const totalCount = rows.length;
+    const totalPnl = cumPnl;
+    const totalReturnPct = (nav - 1) * 100;
+    const totalCount = tradeCount;
     const winRate = totalCount > 0 ? (wins / totalCount) * 100 : null;
 
     return {
@@ -1501,6 +1553,7 @@
       winRate,
       liquidated,
       liquidatedAt,
+      hasCash,
       points,
       rows,
     };
@@ -1508,6 +1561,10 @@
 
   function formatInputBadge(item) {
     const units = t().units;
+    if (item.type === "cash") {
+      const zh = state.lang === "zh";
+      return `${item.value >= 0 ? (zh ? "入金" : "Deposit") : zh ? "出金" : "Withdrawal"} ${formatMoney(item.value, true)}`;
+    }
     if (item.type === "fixed") {
       return formatMoney(item.value, true);
     }
@@ -1525,7 +1582,10 @@
 
     dom.realKpiPnl.textContent = formatMoney(series.totalPnl, true);
     setValueClass(dom.realKpiPnl, series.totalPnl);
-    dom.realKpiPnlSub.textContent = dict.kpiPnlSub(formatPercent(series.totalReturnPct, 2, true));
+    const pct = formatPercent(series.totalReturnPct, 2, true);
+    dom.realKpiPnlSub.textContent = series.hasCash
+      ? (state.lang === "zh" ? `时间加权收益率 ${pct}` : `Time-weighted return ${pct}`)
+      : dict.kpiPnlSub(pct);
 
     dom.realKpiDd.textContent = series.maxDrawdownPct > 0.005 ? `-${series.maxDrawdownPct.toFixed(2)}%` : "0.00%";
     dom.realKpiDd.classList.toggle("is-negative", series.maxDrawdownPct > 0.005);
@@ -1557,12 +1617,13 @@
       dom.realStatusBadge.textContent = "";
     }
 
-    if (series.totalCount === 0) {
+    if (series.rows.length === 0) {
       resetClearConfirmState();
     }
-    dom.realClearBtn.disabled = series.totalCount === 0;
+    dom.realClearBtn.disabled = series.rows.length === 0;
+    syncCashLabels();
 
-    if (series.totalCount === 0) {
+    if (series.rows.length === 0) {
       dom.realEmptyState.classList.remove("is-hidden");
       dom.realTableWrap.classList.add("is-hidden");
       dom.realTableBody.innerHTML = "";
@@ -1574,15 +1635,17 @@
         .reverse()
         .map((row) => {
           const pnlClass =
-            row.actualPnl > 0 ? "cell-positive" : row.actualPnl < 0 ? "cell-negative" : "cell-neutral";
-          const noteText = row.note ? escapeHtml(row.note) : '<span class="cell-neutral">—</span>';
+            row.type === "cash" ? "cell-neutral" : row.actualPnl > 0 ? "cell-positive" : row.actualPnl < 0 ? "cell-negative" : "cell-neutral";
+          const stamp = row.time && !/^\d{4}-/.test(row.note) ? row.time.slice(0, 16) : "";
+          const shown = [stamp, row.note].filter(Boolean).join(" ");
+          const noteText = shown ? escapeHtml(shown) : '<span class="cell-neutral">—</span>';
           return `
             <tr class="${row.hitZero ? "is-liquidated" : ""}">
               <td class="tabular">${row.tradeNo}</td>
               <td class="tabular">${formatInputBadge(row)}</td>
-              <td class="tabular ${pnlClass}">${formatMoney(row.actualPnl, true)}</td>
+              <td class="tabular ${pnlClass}">${row.type === "cash" ? "—" : formatMoney(row.actualPnl, true)}</td>
               <td class="tabular">${formatMoney(row.equityAfter)}</td>
-              <td class="cell-note" title="${row.note ? escapeHtml(row.note) : ""}">${noteText}</td>
+              <td class="cell-note" title="${escapeHtml(shown)}">${noteText}</td>
               <td class="col-action">
                 <button class="row-delete-btn" type="button" data-delete-id="${escapeHtml(row.id)}" aria-label="${escapeHtml(dict.deleteAria(row.tradeNo))}">${escapeHtml(dict.deleteBtn)}</button>
               </td>
@@ -1611,6 +1674,7 @@
     const pointColors = points.map((pt) => {
       if (pt.trade === 0) return "#64748b";
       if (pt.hitZero) return "#dc2626";
+      if (pt.isCash) return "#d97706";
       if (pt.pnl > 0) return "#059669";
       if (pt.pnl < 0) return "#dc2626";
       return "#64748b";
@@ -1700,6 +1764,16 @@
     dom.realDirLoss.classList.toggle("is-active", dir === "loss");
   }
 
+  function syncCashLabels() {
+    const zh = state.lang === "zh";
+    document.getElementById("lbl-real-time").textContent = zh ? "日期时间" : "Date & time";
+    const cash = dom.realTradeType.value === "cash";
+    const option = dom.realTradeType.querySelector('option[value="cash"]');
+    if (option) option.textContent = zh ? "出入金" : "Deposit / Withdraw";
+    dom.realDirWin.textContent = cash ? (zh ? "入金 (+)" : "Deposit (+)") : t().real.winBtn;
+    dom.realDirLoss.textContent = cash ? (zh ? "出金 (−)" : "Withdraw (−)") : t().real.lossBtn;
+  }
+
   function handleAddRealTrade(event) {
     event.preventDefault();
     const rawInitial = parseStrictNumber(dom.realInitialCapital.value);
@@ -1714,6 +1788,7 @@
       return;
     }
 
+    const timeInput = document.getElementById("real-trade-time");
     const rawVal = parseStrictNumber(dom.realTradeValue.value);
     if (!Number.isFinite(rawVal)) {
       state.realErrorKey = "value";
@@ -1726,7 +1801,7 @@
       return;
     }
 
-    if (computeRealSeries().liquidated) {
+    if (dom.realTradeType.value !== "cash" && computeRealSeries().liquidated) {
       state.realErrorKey = "depleted";
       dom.realErrorMsg.textContent = t().real.errors.depleted;
       return;
@@ -1745,6 +1820,7 @@
       type: dom.realTradeType.value,
       value: signedValue,
       note: dom.realTradeNote.value.trim().slice(0, 40),
+      time: `${(timeInput.dataset.edited && timeInput.value) || nowForInput()}`.replace("T", " ").slice(0, 16) + ":00",
     });
 
     saveRealState();
@@ -1983,6 +2059,11 @@
       renderRealMode();
     });
 
+    const timeInput = document.getElementById("real-trade-time");
+    timeInput.value = nowForInput();
+    timeInput.addEventListener("input", () => { timeInput.dataset.edited = timeInput.value ? "1" : ""; });
+    timeInput.addEventListener("focus", () => { if (!timeInput.dataset.edited) timeInput.value = nowForInput(); });
+    dom.realTradeType.addEventListener("change", syncCashLabels);
     dom.realDirWin.addEventListener("click", () => setRealDirection("win"));
     dom.realDirLoss.addEventListener("click", () => setRealDirection("loss"));
 
@@ -2056,7 +2137,7 @@
           x &&
           Number.isFinite(x.value) &&
           Math.abs(x.value) <= MAX_INPUT_VALUE &&
-          ["fixed", "pct_current", "pct_initial"].includes(x.type)
+          ["fixed", "pct_current", "pct_initial", "cash"].includes(x.type)
       )
     );
   }
