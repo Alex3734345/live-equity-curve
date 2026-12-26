@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Equity Curve &amp; Simulation Calculator</title>
+  <meta name="description" content="Clean, fast, client-side trading equity curve calculator and simulator. Run Monte Carlo simulations with custom win rate, reward-to-risk, and trading frequency, or track real trades with live equity curves and drawdown metrics.">
+  <meta name="keywords" content="trading equity curve,equity curve simulator,Monte Carlo trading simulator,win rate calculator,max drawdown calculator,trade log,risk management,reward to risk ratio">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#f8fafc">
+
+  <!-- Open Graph / Social Sharing Meta Tags -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="Live Equity Curve &amp; Simulation Calculator">
+  <meta property="og:title" content="Live Equity Curve &amp; Simulation Calculator">
+  <meta property="og:description" content="Simulate trading equity curves using Monte Carlo probability modeling or log real trades to monitor live balance, total return, and maximum drawdown.">
+  <link rel="canonical" href="https://alex3734345.github.io/live-equity-curve/">
+  <meta property="og:url" content="https://alex3734345.github.io/live-equity-curve/">
+  <!-- <meta property="og:image" content="https://your-domain.com/og-image.png"> -->
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Live Equity Curve &amp; Simulation Calculator">
+  <meta name="twitter:description" content="Free client-side Monte Carlo equity curve simulator and real trade performance tracker.">
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Structured Data (JSON-LD) for Search Indexing -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Live Equity Curve & Simulation Calculator",
+    "description": "A clean, client-side web tool to simulate trading equity curves with Monte Carlo sampling or track real trade outcomes with live drawdown analytics.",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "All",
+    "inLanguage": ["en", "zh-CN"],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Top Header, Mode Switcher & Language Toggle -->
+    <header class="site-header">
+      <div class="header-top-row">
+        <div class="header-copy">
+          <h1 id="site-title" class="site-title">Live Equity Curve &amp; Simulation Calculator</h1>
+          <p id="site-subtitle" class="site-subtitle">Log your real trades to track your equity curve and drawdown, or stress-test a strategy with Monte Carlo simulation.</p>
+        </div>
+
+        <div class="lang-switcher" role="group" aria-label="Language switcher" id="lang-switcher">
+          <button
+            id="lang-en-btn"
+            class="lang-btn is-active"
+            type="button"
+            data-lang="en"
+            aria-pressed="true"
+          >EN</button>
+          <span class="lang-sep" aria-hidden="true">/</span>
+          <button
+            id="lang-zh-btn"
+            class="lang-btn"
+            type="button"
+            data-lang="zh"
+            aria-pressed="false"
+          >中文</button>
+        </div>
+      </div>
+
+      <nav class="mode-switcher" aria-label="Calculation mode" role="tablist" id="mode-switcher">
+        <button
+          id="tab-sim"
+          class="mode-btn is-active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-sim"
+          data-mode="sim"
+        >Simulation Mode</button>
+        <button
+          id="tab-real"
+          class="mode-btn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-real"
+          data-mode="real"
+        >Real Trade Log</button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== Mode 1: Simulation Mode ==================== -->
+      <section id="panel-sim" class="mode-panel is-active" role="tabpanel" aria-labelledby="tab-sim">
+        <div class="workspace-grid">
+          <!-- Left Parameters Panel -->
+          <aside class="panel-card controls-card" aria-label="Simulation parameters" id="sim-aside">
+            <div class="card-head">
+              <h2 id="sim-controls-heading" class="section-heading">Parameters</h2>
+              <button id="sim-reset-btn" class="text-btn" type="button">Reset Defaults</button>
+            </div>
+
+            <form id="sim-form" class="param-form" novalidate>
+              <div class="field-group">
+                <label id="lbl-sim-initial" class="field-label" for="sim-initial-capital">Initial Capital</label>
+                <div class="input-with-prefix">
+                  <span class="input-affix" aria-hidden="true">$</span>
+                  <input
+                    id="sim-initial-capital"
+                    class="field-input tabular"
+                    type="number"
+                    min="1"
+                    step="100"
+                    value="10000"
+                    inputmode="decimal"
+                  >
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label id="lbl-sim-win" class="field-label" for="sim-win-value">Avg. Win per Trade</label>
+                  <select id="sim-win-type" class="unit-select" aria-label="Average win calculation type">
+                    <option value="pct_current" selected>% Current Equity</option>
+                    <option value="pct_initial">% Initial Capital</option>
+                    <option value="fixed">Fixed Amount</option>
+                  </select>
+                </div>
+                <div class="input-with-suffix">
+                  <input
+                    id="sim-win-value"
+                    class="field-input tabular"
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value="4"
+                    inputmode="decimal"
+                  >
+                  <span id="sim-win-suffix" class="input-affix suffix" aria-hidden="true">%</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label id="lbl-sim-loss" class="field-label" for="sim-loss-value">Avg. Loss per Trade</label>
+                  <select id="sim-loss-type" class="unit-select" aria-label="Average loss calculation type">
+                    <option value="pct_current" selected>% Current Equity</option>
+                    <option value="pct_initial">% Initial Capital</option>
+                    <option value="fixed">Fixed Amount</option>
+                  </select>
+                </div>
+                <div class="input-with-suffix">
+                  <input
+                    id="sim-loss-value"
+                    class="field-input tabular"
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value="2"
+                    inputmode="decimal"
+                  >
+                  <span id="sim-loss-suffix" class="input-affix suffix" aria-hidden="true">%</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label id="lbl-sim-winrate" class="field-label" for="sim-win-rate">Win Rate</label>
+                  <span id="sim-win-rate-display" class="field-value-pill tabular">45%</span>
+                </div>
+                <div class="range-number-row">
+                  <input
+                    id="sim-win-rate-range"
+                    class="field-range"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="45"
+                    aria-label="Win rate slider"
+                  >
+                  <div class="input-with-suffix compact-input">
+                    <input
+                      id="sim-win-rate"
+                      class="field-input tabular"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value="45"
+                      inputmode="decimal"
+                    >
+                    <span class="input-affix suffix" aria-hidden="true">%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-divider" aria-hidden="true"></div>
+
+              <div class="field-group">
+                <label id="lbl-sim-duration" class="field-label" for="sim-duration-value">Time Horizon</label>
+                <div class="split-input-row">
+                  <input
+                    id="sim-duration-value"
+                    class="field-input tabular"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value="6"
+                    inputmode="numeric"
+                  >
+                  <select id="sim-duration-unit" class="field-select" aria-label="Time horizon unit">
+                    <option value="day">Days</option>
+                    <option value="week">Weeks</option>
+                    <option value="month" selected>Months</option>
+                    <option value="year">Years</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label id="lbl-sim-freq" class="field-label" for="sim-freq-value">Trade Frequency</label>
+                <div class="split-input-row">
+                  <select id="sim-freq-unit" class="field-select" aria-label="Trade frequency period">
+                    <option value="day">Per Day</option>
+                    <option value="week" selected>Per Week</option>
+                    <option value="month">Per Month</option>
+                  </select>
+                  <div class="input-with-suffix wide-suffix">
+                    <input
+                      id="sim-freq-value"
+                      class="field-input tabular"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value="5"
+                      inputmode="numeric"
+                    >
+                    <span id="sim-freq-suffix" class="input-affix suffix" aria-hidden="true">trades</span>
+                  </div>
+                </div>
+                <p id="sim-total-trades-hint" class="field-hint tabular">Estimated total trades: 129</p>
+              </div>
+
+              <div class="form-actions">
+                <button id="sim-run-btn" class="primary-btn" type="submit">
+                  <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M16.5 10A6.5 6.5 0 1 1 14.6 5.4M16.5 4v3.2h-3.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span id="sim-run-btn-label">Re-simulate</span>
+                </button>
+              </div>
+              <p id="sim-error-msg" class="inline-error" role="alert" aria-live="polite"></p>
+            </form>
+          </aside>
+
+          <!-- Right KPIs & Chart -->
+          <div class="results-column">
+            <div class="kpi-grid" aria-label="Simulation summary metrics" id="sim-kpi-grid">
+              <article class="kpi-card">
+                <span id="lbl-sim-kpi-final" class="kpi-label">Ending Capital</span>
+                <strong id="sim-kpi-final" class="kpi-value tabular">$10,000.00</strong>
+                <span id="sim-kpi-final-sub" class="kpi-sub tabular">Initial $10,000.00</span>
+              </article>
+
+              <article class="kpi-card">
+                <span id="lbl-sim-kpi-return" class="kpi-label">Total Return</span>
+                <strong id="sim-kpi-return" class="kpi-value tabular">+0.00%</strong>
+                <span id="sim-kpi-return-sub" class="kpi-sub tabular">Total PnL $0.00</span>
+              </article>
+
+              <article class="kpi-card">
+                <span id="lbl-sim-kpi-dd" class="kpi-label">Max Drawdown</span>
+                <strong id="sim-kpi-dd" class="kpi-value tabular">0.00%</strong>
+                <span id="sim-kpi-dd-sub" class="kpi-sub tabular">Peak drop $0.00</span>
+              </article>
+            </div>
+
+            <article class="panel-card chart-card">
+              <div class="chart-head">
+                <div class="chart-title-group">
+                  <h2 id="sim-chart-heading" class="section-heading">Simulated Equity Curve</h2>
+                  <span id="sim-status-badge" class="status-tag is-hidden" role="status"></span>
+                </div>
+
+                <div class="chart-controls">
+                  <div class="segmented-mini" role="group" aria-label="X-axis display mode" id="sim-xaxis-group">
+                    <button id="sim-xaxis-trade" class="mini-seg-btn is-active" type="button" data-xaxis="trade">Trades</button>
+                    <button id="sim-xaxis-time" class="mini-seg-btn" type="button" data-xaxis="time">Timeline</button>
+                  </div>
+                  <label class="checkbox-inline" for="sim-show-baseline">
+                    <input id="sim-show-baseline" type="checkbox" checked>
+                    <span id="lbl-sim-baseline">Baseline</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="chart-canvas-wrap">
+                <canvas id="sim-chart" aria-label="Monte Carlo simulated equity curve chart" role="img"></canvas>
+                <div id="sim-chart-fallback" class="chart-fallback is-hidden">Unable to load the chart library. Please check your connection and refresh.</div>
+              </div>
+
+              <dl class="meta-stats-row" aria-label="Additional statistics" id="sim-meta-stats">
+                <div class="meta-stat">
+                  <dt id="dt-sim-trades">Executed / Planned</dt>
+                  <dd id="sim-stat-trades" class="tabular">0 / 0</dd>
+                </div>
+                <div class="meta-stat">
+                  <dt id="dt-sim-wl">Wins / Losses</dt>
+                  <dd id="sim-stat-wl" class="tabular">0W / 0L</dd>
+                </div>
+                <div class="meta-stat">
+                  <dt id="dt-sim-wr">Actual Win Rate</dt>
+                  <dd id="sim-stat-wr" class="tabular">0.0%</dd>
+                </div>
+                <div class="meta-stat">
+                  <dt id="dt-sim-rr">Reward : Risk</dt>
+                  <dd id="sim-stat-rr" class="tabular">2.00 : 1</dd>
+                </div>
+                <div class="meta-stat">
+                  <dt id="dt-sim-ev">Expected Value</dt>
+                  <dd id="sim-stat-ev" class="tabular">+0.00%</dd>
+                </div>
+              </dl>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== Mode 2: Real Trade Log ==================== -->
+      <section id="panel-real" class="mode-panel" role="tabpanel" aria-labelledby="tab-real" hidden>
+        <div class="workspace-grid">
+          <!-- Left Input Panel -->
+          <aside class="panel-card controls-card" aria-label="Log a real trade" id="real-aside">
+            <div class="card-head">
+              <h2 id="real-controls-heading" class="section-heading">Log Trade</h2>
+              <span id="real-autosave-caption" class="subtle-caption">Saved locally</span>
+            </div>
+
+            <div class="field-group">
+              <label id="lbl-real-initial" class="field-label" for="real-initial-capital">Initial Capital</label>
+              <div class="input-with-prefix">
+                <span class="input-affix" aria-hidden="true">$</span>
+                <input
+                  id="real-initial-capital"
+                  class="field-input tabular"
+                  type="number"
+                  min="1"
+                  step="100"
+                  value="10000"
+                  inputmode="decimal"
+                >
+              </div>
+            </div>
+
+            <div class="field-divider" aria-hidden="true"></div>
+
+            <form id="real-trade-form" class="param-form" novalidate>
+              <div class="field-group">
+                <span id="lbl-real-direction" class="field-label">Direction</span>
+                <div class="direction-toggle" role="group" aria-label="Trade profit or loss direction" id="real-dir-group">
+                  <button id="real-dir-win" class="dir-btn is-win is-active" type="button" data-dir="win">Profit (+)</button>
+                  <button id="real-dir-loss" class="dir-btn is-loss" type="button" data-dir="loss">Loss (−)</button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label id="lbl-real-value" class="field-label" for="real-trade-value">Trade PnL</label>
+                  <select id="real-trade-type" class="unit-select" aria-label="Trade PnL unit type">
+                    <option value="fixed" selected>Fixed Amount</option>
+                    <option value="pct_current">% Current Equity</option>
+                    <option value="pct_initial">% Initial Capital</option>
+                  </select>
+                </div>
+                <div class="input-with-suffix">
+                  <input
+                    id="real-trade-value"
+                    class="field-input tabular"
+                    type="number"
+                    step="0.01"
+                    placeholder="e.g. 350 or -180"
+                    inputmode="decimal"
+                    required
+                  >
+                  <span id="real-trade-suffix" class="input-affix suffix" aria-hidden="true">$</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label id="lbl-real-note" class="field-label" for="real-trade-note">Note (Optional)</label>
+                <input
+                  id="real-trade-note"
+                  class="field-input"
+                  type="text"
+                  maxlength="40"
+                  placeholder="e.g. Breakout long / Stop out"
+                >
+              </div>
+
+              <div class="form-actions">
+                <button id="real-add-btn" class="primary-btn" type="submit">Add Trade</button>
+              </div>
+              <p id="real-error-msg" class="inline-error" role="alert" aria-live="polite"></p>
+            </form>
+          </aside>
+
+          <!-- Right KPIs, Chart & Ledger -->
+          <div class="results-column">
+            <div class="kpi-grid" aria-label="Real trade summary metrics" id="real-kpi-grid">
+              <article class="kpi-card">
+                <span id="lbl-real-kpi-current" class="kpi-label">Current Capital</span>
+                <strong id="real-kpi-current" class="kpi-value tabular">$10,000.00</strong>
+                <span id="real-kpi-current-sub" class="kpi-sub tabular">Initial $10,000.00</span>
+              </article>
+
+              <article class="kpi-card">
+                <span id="lbl-real-kpi-pnl" class="kpi-label">Cumulative PnL</span>
+                <strong id="real-kpi-pnl" class="kpi-value tabular">$0.00</strong>
+                <span id="real-kpi-pnl-sub" class="kpi-sub tabular">Total return +0.00%</span>
+              </article>
+
+              <article class="kpi-card">
+                <span id="lbl-real-kpi-dd" class="kpi-label">Max Drawdown</span>
+                <strong id="real-kpi-dd" class="kpi-value tabular">0.00%</strong>
+                <span id="real-kpi-dd-sub" class="kpi-sub tabular">0 trades · Win rate —</span>
+              </article>
+            </div>
+
+            <article class="panel-card chart-card">
+              <div class="chart-head">
+                <div class="chart-title-group">
+                  <h2 id="real-chart-heading" class="section-heading">Real Equity Curve</h2>
+                  <span id="real-status-badge" class="status-tag is-hidden" role="status"></span>
+                </div>
+                <label class="checkbox-inline" for="real-show-baseline">
+                  <input id="real-show-baseline" type="checkbox" checked>
+                  <span id="lbl-real-baseline">Baseline</span>
+                </label>
+              </div>
+
+              <div class="chart-canvas-wrap">
+                <canvas id="real-chart" aria-label="Real trade equity curve chart" role="img"></canvas>
+                <div id="real-chart-fallback" class="chart-fallback is-hidden">Unable to load the chart library. Please check your connection and refresh.</div>
+              </div>
+            </article>
+
+            <article class="panel-card ledger-card">
+              <div class="chart-head ledger-head">
+                <div class="chart-title-group">
+                  <h2 id="real-ledger-heading" class="section-heading">Trade History</h2>
+                  <span id="real-count-label" class="subtle-caption tabular">0 trades</span>
+                </div>
+                <div class="ledger-actions">
+                  <button id="real-export-btn" class="text-btn" type="button">Export</button>
+                  <button id="real-import-btn" class="text-btn" type="button">Import</button>
+                  <input id="real-import-file" type="file" accept=".json,application/json" hidden>
+                  <button id="real-clear-btn" class="danger-text-btn" type="button" disabled>Clear All</button>
+                </div>
+              </div>
+
+              <div id="real-empty-state" class="empty-state">
+                <p id="real-empty-text">No trades recorded yet. Enter a profit or loss on the left and click "Add Trade" to update your equity curve.</p>
+              </div>
+
+              <div id="real-table-wrap" class="table-wrap is-hidden">
+                <table class="ledger-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th id="th-real-input" scope="col">Entry</th>
+                      <th id="th-real-pnl" scope="col">Realized PnL</th>
+                      <th id="th-real-balance" scope="col">Balance</th>
+                      <th id="th-real-note" scope="col">Note</th>
+                      <th id="th-real-action" scope="col" class="col-action">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="real-table-body"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Methodology & Disclaimer -->
+    <footer class="site-footer">
+      <section class="methodology-grid" aria-label="Methodology notes" id="methodology-section">
+        <div class="method-item">
+          <h3 id="method-1-title">Monte Carlo Simulation</h3>
+          <p id="method-1-body">Samples each trade outcome independently from your win rate to visualize realistic variance paths. Simulation stops automatically and flags liquidation if equity reaches zero.</p>
+        </div>
+        <div class="method-item">
+          <h3 id="method-2-title">Maximum Drawdown</h3>
+          <p id="method-2-body">Measures the largest peak-to-trough decline along the equity curve in both percentage and dollar terms, highlighting worst-case historical or simulated downside risk.</p>
+        </div>
+        <div class="method-item">
+          <h3 id="method-3-title">Local &amp; Private</h3>
+          <p id="method-3-body">All simulations and trade records run purely in your browser. Nothing is uploaded to any server, and your real trade log stays saved locally across refreshes.</p>
+        </div>
+      </section>
+      <p id="footer-note" class="footer-note">Note: Simulated outcomes are for mathematical and risk-management reference only and do not constitute financial advice.</p>
+    </footer>
+  </div>
+</body>
+</html>
