@@ -6,18 +6,18 @@
   const MAX = 10000;
   const L = {
     en: { imp: "Import file", tpl: "Template", priv: "Processed locally, never uploaded", reset: "Reset",
-      title: "Import trades", cols: "Column settings", mode: "Calculate from", m1: "Net P&L column", m2: "Buy/sell records (average cost per symbol)",
+      title: "Import trades", cols: "Column settings", headRow: "Header row", mode: "Calculate from", m1: "Net P&L column", m2: "Buy/sell records (average cost per symbol)",
       date: "Date / time", pnl: "Net P&L", fee: "Fees / tax (optional)", side: "Side (buy/sell)", qty: "Quantity", price: "Price", amount: "Cash amount (or use price)",
       sym: "Symbol (optional)", note: "Note (optional)", cap: "Initial capital", how: "Existing records", rep: "Replace", app: "Append",
-      ok: "Import", cancel: "Cancel", found: (n, s) => `${n} trades ready` + (s ? `, ${s} rows skipped` : ""),
+      ok: "Import", capEdited: "Using your figure. The ending balance may differ from your account.", capBalance: "Estimate: closing balance minus total P&L, so deposits, withdrawals, bonuses and adjustments are all in it. You can overwrite it.", capDeposit: "Estimate from deposits in the file. You can overwrite it.", capManual: "No capital found in the file. Enter your actual capital.", cancel: "Cancel", found: (n, s) => `${n} trades ready` + (s ? `, ${s} rows skipped` : ""),
       resetQ: "Clear all real trades and saved settings?", pick: "Choose the required columns.",
       empty: "The file is empty.", format: "Cannot read this file. Use CSV, HTML, XLSX or XLS.", none: "No valid trades found. Check the columns and number format.",
       lib: "Could not load the file parser. Check your connection.", many: "Too many trades (limit 10,000).", capErr: "Initial capital must be at least 1.", save: "The browser could not save the data." },
     zh: { imp: "导入文件", tpl: "下载模板", priv: "本地处理，不上传服务器", reset: "重置",
-      title: "导入交易记录", cols: "列设置", mode: "计算方式", m1: "单笔净盈亏列", m2: "买卖流水（按品种平均成本配对）",
+      title: "导入交易记录", cols: "列设置", headRow: "表头所在行", mode: "计算方式", m1: "单笔净盈亏列", m2: "买卖流水（按品种平均成本配对）",
       date: "日期/时间", pnl: "净盈亏", fee: "手续费/税费（可选）", side: "买卖方向", qty: "数量", price: "价格", amount: "成交/发生金额（或用价格）",
       sym: "品种/代码（可选）", note: "备注（可选）", cap: "初始本金", how: "现有记录", rep: "覆盖", app: "追加",
-      ok: "导入", cancel: "取消", found: (n, s) => `可导入 ${n} 笔` + (s ? `，跳过 ${s} 行` : ""),
+      ok: "导入", capEdited: "按你填写的本金计算，期末资金可能与账户结余不同。", capBalance: "估算值：期末结余减总盈亏，中途出入金、赠金、调账都算在里面。可直接改写。", capDeposit: "按文件里的入金估算，可直接改写。", capManual: "文件里没有本金信息，请填写实际本金", cancel: "取消", found: (n, s) => `可导入 ${n} 笔` + (s ? `，跳过 ${s} 行` : ""),
       resetQ: "清空全部实盘记录和本地设置？", pick: "请选择必填列。",
       empty: "文件是空的。", format: "无法读取该文件。请使用 CSV、HTML、XLSX 或 XLS。", none: "没有找到有效交易。请检查列设置和数字格式。",
       lib: "解析组件加载失败，请检查网络。", many: "交易笔数过多（上限 10,000）。", capErr: "初始本金不能小于 1。", save: "浏览器无法保存数据。" },
@@ -97,7 +97,7 @@
       try { const f = findTable(rows).head; return guess(f, "date") >= 0 && (guess(f, "pnl") >= 0 || guess(f, "side") >= 0); } catch { return false; }
     }) || sheets[0];
   }
-  function findTable(rows) {
+  function findTable(rows, at) {
     // 盈透活动报表：只取 Trades 段
     const ib = rows.filter((r) => r[0] === "Trades" && (r[1] === "Header" || (r[1] === "Data" && r[2] === "Order")));
     if (ib.length > 1) rows = ib.filter((r, i) => i === 0 || r[1] === "Data");
@@ -106,15 +106,26 @@
       const s = Object.keys(ALIAS).filter((k) => guess(r, k) >= 0).length;
       if (s > score) { best = i; score = s; }
     });
+    if (at >= 0) best = at;
+    const found = best >= 0;
+    if (!found) best = rows.findIndex((r) => r.filter((c) => c !== "").length > 1);
     if (best < 0) fail("none");
     const body = [];
     for (const r of rows.slice(best + 1)) {
       if (/^(orders|deals|open trades|open positions|working orders|订单|成交)\s*:?$/i.test(String(r[0]).trim())) break;
       if (r.some((c) => c !== "")) body.push(r);
     }
-    const deposit = rows.find((r) => r.some((c) => norm(c) === "balance") && r.some((c) => day(c)));
-    const capital = deposit ? num([...deposit].reverse().find((c) => c !== "")) : NaN;
-    return { head: rows[best].map(String), body, capital };
+    // 初始本金 = 文件里全部出入金之和（MT5 取成交表的“盈利”列，MT4 取行末金额）
+    const money = rows.find((r) => r.some((c) => ["结余", "balance"].includes(norm(c))) && r.some((c) => ["盈利", "profit"].includes(norm(c))));
+    const col = money ? money.findIndex((c) => ["盈利", "profit"].includes(norm(c))) : -1;
+    const sum = rows.filter((r) => r.some((c) => norm(c) === "balance") && r.some((c) => day(c)))
+      .reduce((a, r) => a + (num(col >= 0 ? r[col] : [...r].reverse().find((c) => c !== "")) || 0), 0);
+    const capital = sum >= 1 ? Math.round(sum * 100) / 100 : NaN;
+    // 报表汇总里的期末结余（如“结余: 6.66”），用来倒推本金
+    const line = rows.find((r) => r.some((c) => /^(结余|balance)\s*[:：]$/i.test(String(c).trim())));
+    const at0 = line ? line.findIndex((c) => /^(结余|balance)\s*[:：]$/i.test(String(c).trim())) : -1;
+    const balance = line ? num(line.slice(at0 + 1).find((c) => c !== "")) : NaN;
+    return { head: rows[best].map(String), body, capital, balance, rows, at: best, found };
   }
 
   function compute({ head, body }, m) {
@@ -186,21 +197,25 @@
   function review(table) {
     const x = t(), saved = store.get(MAP_KEY), sig = table.head.map(norm).join("|");
     const m = saved.sig === sig ? { ...saved.map } : Object.fromEntries(Object.keys(ALIAS).map((k) => [k, guess(table.head, k)]));
-    m.mode ||= m.pnl >= 0 ? "pnl" : "pair";
+    m.mode ||= m.pnl < 0 && m.side >= 0 && m.qty >= 0 ? "pair" : "pnl";
     const cap = table.capital >= 1 ? table.capital : API.get().capital;
     const opts = (sel) => `<option value="-1">—</option>` + table.head.map((h, i) => {
       const o = document.createElement("option");
-      o.value = i; o.textContent = h || `#${i + 1}`; o.toggleAttribute("selected", i === sel);
+      const eg = table.body.find((r) => String(r[i] ?? "") !== "")?.[i];
+      const shown = eg instanceof Date ? eg.toLocaleDateString("sv") : String(eg ?? "");
+      o.value = i; o.textContent = (h || `#${i + 1}`) + (shown ? ` · ${shown.slice(0, 16)}` : ""); o.toggleAttribute("selected", i === sel);
       return o.outerHTML;
     }).join("");
     const field = (k, cls = "") => `<label class="${cls}">${x[k]}<select data-k="${k}">${opts(m[k])}</select></label>`;
     let result;
     modal(`<h3>${x.title}</h3><p data-sum aria-live="polite"></p>
       <details><summary>${x.cols}</summary>
+        <label>${x.headRow}<select data-head></select></label>
         <label>${x.mode}<select data-k="mode"><option value="pnl">${x.m1}</option><option value="pair">${x.m2}</option></select></label>
         ${field("date")}${field("pnl", "p1")}${["side", "qty", "price", "amount"].map((k) => field(k, "p2")).join("")}${["fee", "sym", "note"].map((k) => field(k)).join("")}
       </details>
       <label>${x.cap}<input data-cap type="number" min="1" step="any" value="${cap}"></label>
+      <small class="imp-cap-hint" data-cap-hint></small>
       <label>${x.how}<select data-how><option value="rep">${x.rep}</option><option value="app">${x.app}</option></select></label>`, x.ok, () => {
       const capital = Number(dlg.querySelector("[data-cap]").value);
       if (!(capital >= 1 && capital <= 1e12)) { dlg.querySelector("[data-sum]").textContent = x.capErr; return; }
@@ -211,6 +226,15 @@
       store.set(MAP_KEY, { sig, map: m });
       if (API.set(capital, all)) dlg.close(); else message("save");
     });
+    dlg.querySelector("[data-cap]").oninput = (e) => { e.target.dataset.edited = "1"; dlg.querySelector("[data-cap-hint]").textContent = t().capEdited; };
+    dlg.querySelector("[data-how]").onchange = () => update();
+    const headRow = dlg.querySelector("[data-head]");
+    table.rows.slice(0, 60).forEach((r, i) => {
+      const text = r.filter((c) => c !== "").slice(0, 4).join(" | ").slice(0, 40);
+      if (text) headRow.add(new Option(`${i + 1}: ${text}`, i, false, i === table.at));
+    });
+    headRow.onchange = () => { review(findTable(table.rows, Number(headRow.value))); dlg.querySelector("details").open = true; };
+    if (!table.found) dlg.querySelector("details").open = true;
     const mode = dlg.querySelector('[data-k="mode"]');
     mode.value = m.mode;
     const update = () => {
@@ -218,6 +242,16 @@
       dlg.querySelectorAll(".p1").forEach((e) => { e.hidden = m.mode !== "pnl"; });
       dlg.querySelectorAll(".p2").forEach((e) => { e.hidden = m.mode !== "pair"; });
       result = compute(table, m);
+      const capInput = dlg.querySelector("[data-cap]");
+      const appending = dlg.querySelector("[data-how]").value === "app";
+      if (appending && !capInput.dataset.edited) {
+        capInput.value = API.get().capital;
+        dlg.querySelector("[data-cap-hint]").textContent = "";
+      } else if (!result.error && !capInput.dataset.edited) {
+        const back = Math.round((table.balance - result.trades.reduce((a, r) => a + r.value, 0)) * 100) / 100;
+        capInput.value = back >= 1 ? back : cap;
+        dlg.querySelector("[data-cap-hint]").textContent = back >= 1 ? x.capBalance : table.capital >= 1 ? x.capDeposit : x.capManual;
+      }
       dlg.querySelector("[data-sum]").textContent = result.error ? x[result.error] : x.found(result.trades.length, result.skipped);
       dlg.querySelector("[data-ok]").disabled = !!result.error;
       if (result.error || m.mode === "pair") dlg.querySelector("details").open = true;
