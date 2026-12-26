@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=13">
 
   <!-- Structured Data (JSON-LD) for Search Indexing -->
   <script type="application/ld+json">
@@ -48,8 +48,8 @@
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="app.js?v=10" defer></script>
-  <script src="import.js?v=10" defer></script>
+  <script src="app.js?v=13" defer></script>
+  <script src="import.js?v=13" defer></script>
 </head>
 <body>
   <div class="page-shell">
@@ -117,7 +117,6 @@
               <div class="field-group">
                 <label id="lbl-sim-initial" class="field-label" for="sim-initial-capital">Initial Capital</label>
                 <div class="input-with-prefix">
-                  <span class="input-affix" aria-hidden="true">$</span>
                   <input
                     id="sim-initial-capital"
                     class="field-input tabular"
@@ -272,20 +271,20 @@
             <div class="kpi-grid" aria-label="Simulation summary metrics" id="sim-kpi-grid">
               <article class="kpi-card">
                 <span id="lbl-sim-kpi-final" class="kpi-label">Ending Capital</span>
-                <strong id="sim-kpi-final" class="kpi-value tabular">$10,000.00</strong>
-                <span id="sim-kpi-final-sub" class="kpi-sub tabular">Initial $10,000.00</span>
+                <strong id="sim-kpi-final" class="kpi-value tabular">10,000.00</strong>
+                <span id="sim-kpi-final-sub" class="kpi-sub tabular">Initial 10,000.00</span>
               </article>
 
               <article class="kpi-card">
                 <span id="lbl-sim-kpi-return" class="kpi-label">Total Return</span>
                 <strong id="sim-kpi-return" class="kpi-value tabular">+0.00%</strong>
-                <span id="sim-kpi-return-sub" class="kpi-sub tabular">Total PnL $0.00</span>
+                <span id="sim-kpi-return-sub" class="kpi-sub tabular">Total PnL 0.00</span>
               </article>
 
               <article class="kpi-card">
                 <span id="lbl-sim-kpi-dd" class="kpi-label">Max Drawdown</span>
                 <strong id="sim-kpi-dd" class="kpi-value tabular">0.00%</strong>
-                <span id="sim-kpi-dd-sub" class="kpi-sub tabular">Peak drop $0.00</span>
+                <span id="sim-kpi-dd-sub" class="kpi-sub tabular">Peak drop 0.00</span>
               </article>
             </div>
 
@@ -353,7 +352,6 @@
             <div class="field-group">
               <label id="lbl-real-initial" class="field-label" for="real-initial-capital">Initial Capital</label>
               <div class="input-with-prefix">
-                <span class="input-affix" aria-hidden="true">$</span>
                 <input
                   id="real-initial-capital"
                   class="field-input tabular"
@@ -369,8 +367,13 @@
             <div class="field-divider" aria-hidden="true"></div>
 
             <form id="real-trade-form" class="param-form" novalidate>
+              <div class="kind-toggle" role="group" aria-label="Record type">
+                  <button id="real-kind-trade" type="button" aria-pressed="true">Trade</button>
+                  <button id="real-kind-cash" type="button" aria-pressed="false">Deposit / Withdraw</button>
+                </div>
               <div class="field-group">
                 <span id="lbl-real-direction" class="field-label">Direction</span>
+                
                 <div class="direction-toggle" role="group" aria-label="Trade profit or loss direction" id="real-dir-group">
                   <button id="real-dir-win" class="dir-btn is-win is-active" type="button" data-dir="win">Profit (+)</button>
                   <button id="real-dir-loss" class="dir-btn is-loss" type="button" data-dir="loss">Loss (−)</button>
@@ -397,7 +400,7 @@
                     inputmode="decimal"
                     required
                   >
-                  <span id="real-trade-suffix" class="input-affix suffix" aria-hidden="true">$</span>
+                  <span id="real-trade-suffix" class="input-affix suffix" aria-hidden="true"></span>
                 </div>
               </div>
 
@@ -429,13 +432,13 @@
             <div class="kpi-grid" aria-label="Real trade summary metrics" id="real-kpi-grid">
               <article class="kpi-card">
                 <span id="lbl-real-kpi-current" class="kpi-label">Current Capital</span>
-                <strong id="real-kpi-current" class="kpi-value tabular">$10,000.00</strong>
-                <span id="real-kpi-current-sub" class="kpi-sub tabular">Initial $10,000.00</span>
+                <strong id="real-kpi-current" class="kpi-value tabular">10,000.00</strong>
+                <span id="real-kpi-current-sub" class="kpi-sub tabular">Initial 10,000.00</span>
               </article>
 
               <article class="kpi-card">
                 <span id="lbl-real-kpi-pnl" class="kpi-label">Cumulative PnL</span>
-                <strong id="real-kpi-pnl" class="kpi-value tabular">$0.00</strong>
+                <strong id="real-kpi-pnl" class="kpi-value tabular">0.00</strong>
                 <span id="real-kpi-pnl-sub" class="kpi-sub tabular">Total return +0.00%</span>
               </article>
 

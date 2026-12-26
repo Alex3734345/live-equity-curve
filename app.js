@@ -8,11 +8,11 @@
   const STORAGE_KEY_REAL = "equity_curve_real_v1";
   const MAX_SIM_TRADES = 20000;
   const MAX_CHART_POINTS = 480;
-  const MAX_EQUITY_CAP = 1e15; // $1,000T 安全展示上限，防止指数复利溢出为 Infinity/NaN
+  const MAX_EQUITY_CAP = 1e15; // 1,000T 安全展示上限，防止指数复利溢出为 Infinity/NaN
   const MAX_INPUT_VALUE = 1e12;
   const MAX_TIME_VALUE = 10000;
   const MAX_HORIZON_DAYS = 365 * 1000;
-  const SUB_CENT_THRESHOLD = 0.005; // 低于半美分时按 $0.00 处理并视为归零/爆仓
+  const SUB_CENT_THRESHOLD = 0.005; // 低于半美分时按 0.00 处理并视为归零/爆仓
 
   const DEFAULT_SIM_PARAMS = {
     initialCapital: 10000,
@@ -141,11 +141,11 @@
         tooltipBalance: (val) => `Equity: ${val}`,
         tooltipPnl: (val) => `Trade PnL: ${val}`,
         tooltipDd: (val) => `Drawdown: ${val}`,
-        tooltipLiquidated: "Status: Account liquidated ($0.00)",
-        tooltipOverflow: "Status: Stopped at display cap ($1,000T)",
+        tooltipLiquidated: "Status: Account liquidated (0.00)",
+        tooltipOverflow: "Status: Stopped at display cap (1,000T)",
         errors: {
           initial: "Initial capital must be at least 1.",
-          initialMax: "Initial capital cannot exceed $1T.",
+          initialMax: "Initial capital cannot exceed 1T.",
           winVal: "Average win cannot be negative.",
           winValMax: "Average win value is too large.",
           lossVal: "Average loss cannot be negative.",
@@ -211,14 +211,14 @@
         tooltipPnl: (val) => `Trade PnL: ${val}`,
         tooltipCumPnl: (val) => `Cumulative PnL: ${val}`,
         tooltipDd: (val) => `Drawdown: ${val}`,
-        tooltipDepleted: "Status: Account depleted ($0.00)",
+        tooltipDepleted: "Status: Account depleted (0.00)",
         errors: {
           initial: "Initial capital must be at least 1.",
-          initialMax: "Initial capital cannot exceed $1T.",
+          initialMax: "Initial capital cannot exceed 1T.",
           value: "Please enter a valid trade PnL value.",
           import: "This file is not a valid backup. Nothing was changed.",
           valueMax: "Trade PnL value is too large.",
-          depleted: "Account is at $0. Delete the last trade or clear all to continue.",
+          depleted: "Account is at 0. Delete the last trade or clear all to continue.",
           save: "This browser could not save your log. It will be lost when you close the page.",
         },
       },
@@ -328,10 +328,10 @@
         tooltipPnl: (val) => `本笔盈亏：${val}`,
         tooltipDd: (val) => `当前回撤：${val}`,
         tooltipLiquidated: "状态：账户爆仓归零",
-        tooltipOverflow: "状态：达到安全显示上限（$1,000T）",
+        tooltipOverflow: "状态：达到安全显示上限（1,000T）",
         errors: {
           initial: "初始资金不能小于 1。",
-          initialMax: "初始资金不能超过 $1T。",
+          initialMax: "初始资金不能超过 1T。",
           winVal: "平均每单盈利不能为负数。",
           winValMax: "平均每单盈利数值过大。",
           lossVal: "平均每单亏损不能为负数。",
@@ -399,7 +399,7 @@
         tooltipDepleted: "状态：账户归零",
         errors: {
           initial: "初始资金不能小于 1。",
-          initialMax: "初始资金不能超过 $1T。",
+          initialMax: "初始资金不能超过 1T。",
           value: "请输入有效的本笔盈亏数值。",
           import: "这不是有效的备份文件，现有记录未改动。",
           valueMax: "本笔盈亏数值过大。",
@@ -772,25 +772,25 @@
   // =========================================================================
 
   function formatMoney(value, withSign = false) {
-    if (!Number.isFinite(value)) return "$0.00";
+    if (!Number.isFinite(value)) return "0.00";
     const normalized = Math.abs(value) < SUB_CENT_THRESHOLD ? 0 : value;
     const abs = Math.abs(normalized);
-    const formatted = `$${CURRENCY_FMT.format(abs)}`;
+    const formatted = `${CURRENCY_FMT.format(abs)}`;
     if (normalized < 0) return `-${formatted}`;
     if (withSign && normalized > 0) return `+${formatted}`;
     return formatted;
   }
 
   function formatAxisMoney(value) {
-    if (!Number.isFinite(value)) return "$0";
+    if (!Number.isFinite(value)) return "0";
     const abs = Math.abs(value);
-    if (abs >= 1e15) return `$${(value / 1e15).toFixed(2)}P`;
-    if (abs >= 1e12) return `$${(value / 1e12).toFixed(2)}T`;
-    if (abs >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
-    if (abs >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-    if (abs >= 100_000) return `$${(value / 1_000).toFixed(1)}k`;
-    if (abs >= 10_000) return `$${INT_FMT.format(value)}`;
-    return `$${CURRENCY_FMT.format(value).replace(/\.00$/, "")}`;
+    if (abs >= 1e15) return `${(value / 1e15).toFixed(2)}P`;
+    if (abs >= 1e12) return `${(value / 1e12).toFixed(2)}T`;
+    if (abs >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`;
+    if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+    if (abs >= 100_000) return `${(value / 1_000).toFixed(1)}k`;
+    if (abs >= 10_000) return `${INT_FMT.format(value)}`;
+    return `${CURRENCY_FMT.format(value).replace(/\.00$/, "")}`;
   }
 
   function formatPercent(value, decimals = 2, withSign = false) {
@@ -813,7 +813,8 @@
   }
 
   function setAffixByType(el, type) {
-    el.textContent = type === "fixed" ? "$" : "%";
+    if (type === "cash") type = "fixed";
+    el.textContent = type === "fixed" ? "" : "%";
   }
 
   function setValueClass(el, value) {
@@ -869,7 +870,7 @@
   function isEquityDepleted(nextEquity, initialCapital) {
     if (!Number.isFinite(nextEquity)) return false;
     if (nextEquity <= 0) return true;
-    // 若初始本金 >= $1，低于半美分 ($0.005) 时四舍五入即为 $0.00，视为已爆仓/归零
+    // 若初始本金 >= 1，低于半美分 (0.005) 时四舍五入即为 0.00，视为已爆仓/归零
     return initialCapital >= 1 && nextEquity < SUB_CENT_THRESHOLD;
   }
 
@@ -1769,7 +1770,18 @@
     document.getElementById("lbl-real-time").textContent = zh ? "日期时间" : "Date & time";
     const cash = dom.realTradeType.value === "cash";
     const option = dom.realTradeType.querySelector('option[value="cash"]');
+    if (option) option.hidden = option.disabled = !cash; // 只由上方切换按钮进入
+    dom.realTradeType.style.visibility = cash ? "hidden" : "";
     if (option) option.textContent = zh ? "出入金" : "Deposit / Withdraw";
+    const kinds = [["real-kind-trade", !cash, zh ? "交易" : "Trade"], ["real-kind-cash", cash, zh ? "出入金" : "Deposit / Withdraw"]];
+    for (const [id, on, text] of kinds) {
+      const b = document.getElementById(id);
+      b.textContent = text;
+      b.setAttribute("aria-pressed", String(on));
+    }
+    document.getElementById("lbl-real-direction").textContent = cash ? (zh ? "资金方向" : "Direction") : t().real.direction;
+    document.querySelector('label[for="real-trade-value"]').textContent = cash ? (zh ? "金额" : "Amount") : t().real.valueLabel || (zh ? "本笔盈亏数值" : "Trade PnL");
+    dom.realTradeValue.placeholder = cash ? (zh ? "例如：500" : "e.g. 500") : zh ? "例如：350 或 -180" : "e.g. 350 or -180";
     dom.realDirWin.textContent = cash ? (zh ? "入金 (+)" : "Deposit (+)") : t().real.winBtn;
     dom.realDirLoss.textContent = cash ? (zh ? "出金 (−)" : "Withdraw (−)") : t().real.lossBtn;
   }
@@ -2064,6 +2076,14 @@
     timeInput.addEventListener("input", () => { timeInput.dataset.edited = timeInput.value ? "1" : ""; });
     timeInput.addEventListener("focus", () => { if (!timeInput.dataset.edited) timeInput.value = nowForInput(); });
     dom.realTradeType.addEventListener("change", syncCashLabels);
+    let lastTradeType = "fixed";
+    const setKind = (cash) => {
+      if (dom.realTradeType.value !== "cash") lastTradeType = dom.realTradeType.value;
+      dom.realTradeType.value = cash ? "cash" : lastTradeType;
+      dom.realTradeType.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    document.getElementById("real-kind-trade").addEventListener("click", () => setKind(false));
+    document.getElementById("real-kind-cash").addEventListener("click", () => setKind(true));
     dom.realDirWin.addEventListener("click", () => setRealDirection("win"));
     dom.realDirLoss.addEventListener("click", () => setRealDirection("loss"));
 
