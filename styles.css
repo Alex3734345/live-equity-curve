@@ -14,14 +14,14 @@
 
   --text-primary: hsl(222, 47%, 11%);
   --text-secondary: hsl(215, 19%, 35%);
-  --text-muted: hsl(215, 16%, 50%);
+  --text-muted: hsl(215, 18%, 41%);
 
   --accent-dark: hsl(222, 47%, 13%);
   --accent-dark-hover: hsl(222, 42%, 21%);
   --accent-blue: hsl(221, 83%, 53%);
   --accent-blue-soft: hsla(221, 83%, 53%, 0.12);
 
-  --color-positive: hsl(160, 84%, 31%);
+  --color-positive: hsl(160, 88%, 24%);
   --color-positive-bg: hsla(160, 84%, 39%, 0.09);
   --color-positive-border: hsla(160, 84%, 35%, 0.35);
 
