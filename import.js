@@ -267,7 +267,8 @@
       store.set(MAP_KEY, { sig, map: m });
       if (API.set(capital, all)) dlg.close(); else message("save");
     });
-    dlg.querySelector("[data-cap]").oninput = (e) => { e.target.dataset.edited = "1"; dlg.querySelector("[data-cap-hint]").textContent = t().capEdited; };
+    dlg.querySelector("[data-cap]").oninput = (e) => { e.target.dataset.edited = "1"; dlg.querySelector("[data-cap-hint]").textContent = t().capEdited;
+      dlg.querySelector("[data-ok]").disabled = !!result.error || !(Number(e.target.value) >= 1); };
     dlg.querySelector("[data-how]").onchange = () => update();
     const headRow = dlg.querySelector("[data-head]");
     table.rows.slice(0, 60).forEach((r, i) => {
@@ -284,7 +285,7 @@
       dlg.querySelectorAll(".p2").forEach((e) => { e.hidden = m.mode !== "pair"; });
       result = compute(table, m);
       const capInput = dlg.querySelector("[data-cap]");
-      const appending = dlg.querySelector("[data-how]").value === "app";
+      const appending = dlg.querySelector("[data-how]").value === "app" && API.get().trades.length > 0;
       if (appending && !capInput.dataset.edited) {
         capInput.value = API.get().capital;
         dlg.querySelector("[data-cap-hint]").textContent = "";
@@ -294,12 +295,12 @@
           dlg.querySelector("[data-cap-hint]").textContent = x.capCash(table.cash.flows.length);
         } else {
         const back = Math.round((table.balance - result.trades.reduce((a, r) => a + r.value, 0)) * 100) / 100;
-        capInput.value = back >= 1 ? back : cap;
+        capInput.value = back >= 1 ? back : table.capital >= 1 ? table.capital : "";
         dlg.querySelector("[data-cap-hint]").textContent = back >= 1 ? x.capBalance : table.capital >= 1 ? x.capDeposit : x.capManual;
         }
       }
       dlg.querySelector("[data-sum]").textContent = result.error ? x[result.error] : x.found(result.trades.length, result.skipped);
-      dlg.querySelector("[data-ok]").disabled = !!result.error;
+      dlg.querySelector("[data-ok]").disabled = !!result.error || !(Number(capInput.value) >= 1);
       if (result.error || m.mode === "pair") dlg.querySelector("details").open = true;
     };
     dlg.querySelectorAll("[data-k]").forEach((s) => { s.onchange = update; });
